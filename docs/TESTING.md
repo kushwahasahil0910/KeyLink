@@ -7,11 +7,13 @@
 | Windows receiver: authentication, busy, revocation, release on disconnect, validation, SendInput structures | `pytest` on Linux with a recording injector | 13 passed |
 | Kotlin client code against the Python receiver over real TLS: pair, send input, reconnect by token | `python interop/run.py` | passed |
 
+## Built by GitHub Actions
+Run 52919321801: core tests (19) and Windows tests (13) passed; both debug APKs, the Windows
+`.exe` and the installer built and were published as `v1.0.0-beta.1`.
+
 ## Not done
-- **The two Android apps have not been compiled.** Android's build repositories were not reachable
-  where this was written. Expect to fix some compile errors on the first build.
-- The Windows `.exe` and installer have not been built, and SendInput has not run on Windows.
-- The GitHub workflow has never run.
+- No app or installer has been installed or opened on a real device.
+- SendInput has not run on Windows.
 - No Bluetooth or Wi-Fi input has been tried on a physical device.
 
 ## Device checklist
