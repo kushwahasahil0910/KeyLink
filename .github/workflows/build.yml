@@ -1,0 +1,66 @@
+name: Build KeyLink
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew :core:selfTest
+      - run: ./gradlew :app:assembleDebug :receiver-android:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyLink-APKs
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            receiver-android/build/outputs/apk/debug/*.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Test and package
+        working-directory: receiver-windows
+        run: ./build.ps1
+      - name: Build installer
+        working-directory: receiver-windows
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyLink-Windows
+          path: |
+            receiver-windows/dist/KeyLinkReceiver.exe
+            receiver-windows/Output/KeyLinkReceiverSetup.exe
+
+  release:
+    # Publishes only when both builds succeed.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files }
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp "$(find files -name 'app-debug.apk')" out/KeyLink-Controller.apk
+          cp "$(find files -name 'receiver-android-debug.apk')" out/KeyLink-Receiver-Android.apk
+          cp "$(find files -name 'KeyLinkReceiver.exe')" out/KeyLinkReceiver.exe
+          cp "$(find files -name 'KeyLinkReceiverSetup.exe')" out/KeyLinkReceiverSetup.exe
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release create "v1.0.0-beta.${{ github.run_number }}" out/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "KeyLink 1.0.0 beta ${{ github.run_number }}" \
+            --notes "Free to download and use. Beta: not yet tested on real devices. Controller APK goes on the phone you type from; a receiver goes on the Android device or Windows PC you control over Wi-Fi (Bluetooth needs none). See the README for setup. These builds are signed with a throwaway key: uninstall the previous version before updating."
